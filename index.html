@@ -398,7 +398,7 @@
 </div>
 
 <script>
-  const PREF_KEY = 'sunksamajh_audio2reel_v3';
+  const PREF_KEY = 'sunksamajh_audio2reel_v4';
   let prefs = {
     apiKey: '',
     seriesName: 'FAZAIL-E-AMAAL',
@@ -686,23 +686,99 @@ Return ONLY a valid JSON array of objects with exact keys:
     let text = String(rawText || '').trim();
     text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
 
-    const sanitizeEscapes = (str) =>
-      str.replace(/\\(u(?![0-9a-fA-F]{4})|[^"\\/bfnrtu])/g, '\\\\$1');
+    function repairJsonEscapes(src) {
+      let out = '';
+      let inString = false;
+      let i = 0;
 
-    try {
-      const parsed = JSON.parse(sanitizeEscapes(text));
-      if (Array.isArray(parsed)) return parsed;
-    } catch (_) {}
+      while (i < src.length) {
+        const ch = src[i];
 
+        if (!inString) {
+          if (ch === '"') inString = true;
+          out += ch;
+          i++;
+          continue;
+        }
+
+        if (ch === '"') {
+          inString = false;
+          out += ch;
+          i++;
+          continue;
+        }
+
+        if (ch === '\\') {
+          const next = src[i + 1];
+          if (next === undefined) {
+            out += '\\\\';
+            i++;
+            continue;
+          }
+          if (next === 'u') {
+            const hex4 = src.slice(i + 2, i + 6);
+            if (/^[0-9a-fA-F]{4}$/.test(hex4)) {
+              out += '\\u' + hex4;
+              i += 6;
+            } else {
+              out += '\\\\u';
+              i += 2;
+            }
+            continue;
+          }
+          if ('"\\/bfnrt'.includes(next)) {
+            out += '\\' + next;
+            i += 2;
+            continue;
+          }
+          out += '\\\\' + next;
+          i += 2;
+          continue;
+        }
+
+        if (ch === '\n' || ch === '\r') {
+          out += '\\n';
+          i++;
+          continue;
+        }
+
+        out += ch;
+        i++;
+      }
+      return out;
+    }
+
+    const candidates = [text];
     const startIdx = text.indexOf('[');
     const endIdx = text.lastIndexOf(']');
     if (startIdx !== -1 && endIdx > startIdx) {
-      const slice = text.slice(startIdx, endIdx + 1);
+      candidates.push(text.slice(startIdx, endIdx + 1));
+    }
+
+    for (const cand of candidates) {
       try {
-        const parsed = JSON.parse(sanitizeEscapes(slice));
+        const parsed = JSON.parse(cand);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (_) {}
+
+      try {
+        const repaired = repairJsonEscapes(cand);
+        const parsed = JSON.parse(repaired);
         if (Array.isArray(parsed)) return parsed;
       } catch (_) {}
     }
+
+    const fallback = [];
+    const objRegex = /"start"\s*:\s*([0-9.]+)[\s\S]*?"end"\s*:\s*([0-9.]+)[\s\S]*?"urdu"\s*:\s*"([\s\S]*?)"(?=\s*[,}\]])/g;
+    let m;
+    while ((m = objRegex.exec(text)) !== null) {
+      fallback.push({
+        start: Number(m[1]),
+        end: Number(m[2]),
+        urdu: m[3].replace(/\\+/g, ' ').trim()
+      });
+    }
+    if (fallback.length) return fallback;
 
     throw new Error('Model ne invalid JSON bheja, dobara try karein.');
   }
