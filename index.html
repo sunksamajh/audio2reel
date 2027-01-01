@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Series Audio-to-Reel Studio • Sunksamajh</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131822;
+      --panel-2: #1a2130;
+      --border: #263044;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-2: #10b981;
+      --ai: #8b5cf6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .urdu-font {
+      font-family: 'Noto Nastaliq Urdu', serif;
+      direction: rtl;
+      line-height: 1.9;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b0e14;
+      font-weight: 800;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; }
+    .brand span { font-size: 12px; color: var(--muted); display: block; }
+
+    .api-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .api-bar input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      width: 230px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 12px;
+      padding: 8px 12px;
+      transition: 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #0b0e14; }
+    .btn-ai { background: linear-gradient(135deg, #8b5cf6, #6366f1); color: #fff; }
+    .btn-green { background: var(--accent-2); color: #062118; }
+    .btn-ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--accent); }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      width: 100%;
+    }
+    label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; font-weight: 600; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 280px 1fr 340px;
+      gap: 14px;
+      padding: 14px;
+      flex: 1;
+    }
+    @media (max-width: 1150px) { .workspace { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .bg-list, .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+    .list-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .list-item.active { border-color: var(--accent); }
+    .q-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px;
+      cursor: pointer;
+    }
+    .q-item:hover { border-color: var(--accent); }
+    .q-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--accent); font-weight: 700; margin-bottom: 3px; }
+
+    audio#sourceAudio { width: 100%; margin-top: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+    .ai-box {
+      background: linear-gradient(135deg, rgba(139,92,246,0.14), rgba(99,102,241,0.08));
+      border: 1px solid rgba(139,92,246,0.4);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .status-msg { font-size: 12px; color: #c4b5fd; }
+
+    .canvas-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #05070a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 360px;
+    }
+    canvas#reelCanvas {
+      max-height: 410px;
+      max-width: 100%;
+      border-radius: 8px;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 99px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent-2); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">AUDIO REEL</div>
+    <div>
+      <h1>Series Audio-to-Reel Studio</h1>
+      <span>Kisi bhi audio series (jaise Fazail-e-Amaal) + BG videos se reels banao</span>
+    </div>
+  </div>
+  <div class="api-bar">
+    <input type="password" id="geminiApiKey" placeholder="Optional Gemini API Key (AIza...)" />
+    <button class="btn-ghost" onclick="saveApiKey()">Save Key</button>
+    <button class="btn-ghost" onclick="exportStateJson()">Export JSON</button>
+    <button class="btn-ghost" onclick="document.getElementById('importJsonInput').click()">Import JSON</button>
+    <input type="file" id="importJsonInput" accept="application/json" style="display:none" onchange="importStateJson(event)" />
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- LEFT: SERIES SETUP, BG VIDEOS & QUEUE -->
+  <div class="card">
+    <div class="card-title"><span>Series Settings</span></div>
+    <div class="grid-2">
+      <div>
+        <label>Series Name</label>
+        <input type="text" id="seriesName" value="FAZAIL-E-AMAAL" oninput="savePrefs();drawPreview();" />
+      </div>
+      <div>
+        <label>Next Part #</label>
+        <input type="number" id="partNum" min="1" value="1" oninput="savePrefs();drawPreview();" />
+      </div>
+    </div>
+
+    <div class="card-title">
+      <span>BG Videos (<span id="bgCount">0</span>)</span>
+      <button class="btn-ghost" style="padding:3px 8px;font-size:11px;" onclick="document.getElementById('bgVideoInput').click()">+ Add BG</button>
+      <input type="file" id="bgVideoInput" accept="video/*" multiple style="display:none" />
+    </div>
+    <div class="bg-list" id="bgList">
+      <div style="font-size:11px;color:var(--muted);text-align:center;padding:10px;">BG videos add karein (loop + auto-rotate).</div>
+    </div>
+
+    <div class="card-title">
+      <span>Clip Queue (<span id="queueCount">0</span>)</span>
+      <button class="btn-ghost" style="padding:3px 8px;font-size:11px;" onclick="clearQueue()">Clear</button>
+    </div>
+    <div class="queue-list" id="queueList">
+      <div style="font-size:11px;color:var(--muted);text-align:center;padding:10px;">Audio load karke AI Scan ya Add Clip karein.</div>
+    </div>
+  </div>
+
+  <!-- CENTER: AUDIO PLAYER, AI SCAN & CUTTER -->
+  <div class="card">
+    <div class="card-title">
+      <span>1. Audio Track & Cutter</span>
+      <input type="file" id="audioInput" accept="audio/*" style="width:auto;font-size:11px;" />
+    </div>
+
+    <audio id="sourceAudio" controls></audio>
+
+    <div class="ai-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <strong style="font-size:12px;color:#ddd6fe;">✨ AI Auto-Find Best Segments (Gemini 3.5 Flash-Lite)</strong>
+        <select id="clipLength" style="width:155px;">
+          <option value="45-90 seconds">45–90s (Short)</option>
+          <option value="2-3 minutes" selected>2–3 min (Standard)</option>
+          <option value="3-5 minutes">3–5 min (Story)</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn-ai" id="aiBtn" onclick="scanAudioWithAI()">✨ Scan Audio & Queue Clips</button>
+        <span class="status-msg" id="aiStatus">Manual cut bilkul free hai; AI scan ke liye key save karein.</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label>Start (sec)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="number" id="inSec" step="0.1" value="0" />
+          <button class="btn-ghost" onclick="setAudioIn()">Set In</button>
+        </div>
+      </div>
+      <div>
+        <label>End (sec)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="number" id="outSec" step="0.1" value="90" />
+          <button class="btn-ghost" onclick="setAudioOut()">Set Out</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <button class="btn-ghost" onclick="setAudioRate(1)">1x</button>
+      <button class="btn-ghost" onclick="setAudioRate(1.5)">1.5x</button>
+      <button class="btn-ghost" onclick="setAudioRate(2)">2x</button>
+      <button class="btn-primary" onclick="addClipToQueue()">+ Queue</button>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label>Aspect Ratio</label>
+        <select id="aspectMode" onchange="updateCanvasSize()">
+          <option value="9:16" selected>9:16 Vertical (Reels / Shorts / TikTok)</option>
+          <option value="16:9">16:9 Landscape (YouTube)</option>
+        </select>
+      </div>
+      <div>
+        <label>BG Fit Mode</label>
+        <select id="bgMode" onchange="drawPreview()">
+          <option value="cover" selected>Full Frame Cover</option>
+          <option value="blur">Blurred BG + Center Frame</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label>BG Switch Every (sec, 0 = single clip): <span id="switchVal">20s</span></label>
+      <input type="range" id="bgSwitchSec" min="0" max="60" step="5" value="20" oninput="document.getElementById('switchVal').innerText=this.value+'s'" style="width:100%;" />
+    </div>
+  </div>
+
+  <!-- RIGHT: PREVIEW, CAPTIONS & EXPORT -->
+  <div class="card">
+    <div class="card-title">
+      <span>2. Live Preview & Export</span>
+      <button class="btn-ghost" style="padding:4px 8px;font-size:11px;" onclick="togglePreview()">▶ Preview</button>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="reelCanvas" width="540" height="960"></canvas>
+    </div>
+
+    <div>
+      <label>Urdu Headline</label>
+      <input type="text" id="urduText" class="urdu-font" value="فضائلِ اعمال کا ایک ایمان افروز واقعہ" oninput="drawPreview()" />
+    </div>
+
+    <div>
+      <label>English Caption</label>
+      <input type="text" id="engText" value="Faith-reviving lesson from Fazail-e-Amaal" oninput="drawPreview()" />
+    </div>
+
+    <div>
+      <label>Footer Handle</label>
+      <input type="text" id="handleText" value="@SunksamajhOfficial" oninput="drawPreview()" />
+    </div>
+
+    <div class="progress-bar" id="progBar"><div class="progress-fill" id="progFill"></div></div>
+    <div id="exportStatus" style="font-size:11px;color:var(--muted);text-align:center;"></div>
+
+    <button class="btn-green" id="exportBtn" style="justify-content:center;padding:11px;font-size:13px;" onclick="renderReel()">
+      🎬 Render & Download Video
+    </button>
+  </div>
+</div>
+
+<script>
+  const PREF_KEY = 'sunksamajh_audio_reel_prefs_v1';
+  let prefs = { apiKey: '', seriesName: 'FAZAIL-E-AMAAL', partNum: 1, handle: '@SunksamajhOfficial', queue: [] };
+  let bgVideos = []; // { name, el, url }
+  let activeBgIdx = 0;
+
+  const audioEl = document.getElementById('sourceAudio');
+  const canvas = document.getElementById('reelCanvas');
+  const ctx = canvas.getContext('2d');
+  let rafId = null;
+  let audioCtx = null, audioSourceNode = null, audioDestNode = null;
+
+  function loadPrefs() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PREF_KEY));
+      if (saved) prefs = { ...prefs, ...saved };
+    } catch (_) {}
+    document.getElementById('geminiApiKey').value = prefs.apiKey || '';
+    document.getElementById('seriesName').value = prefs.seriesName || 'FAZAIL-E-AMAAL';
+    document.getElementById('partNum').value = prefs.partNum || 1;
+    document.getElementById('handleText').value = prefs.handle || '@SunksamajhOfficial';
+    renderQueue();
+  }
+
+  function savePrefs() {
+    prefs.seriesName = document.getElementById('seriesName').value.trim() || 'SERIES';
+    prefs.partNum = Number(document.getElementById('partNum').value) || 1;
+    prefs.handle = document.getElementById('handleText').value.trim() || '@SunksamajhOfficial';
+    localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+  }
+
+  function saveApiKey() {
+    prefs.apiKey = document.getElementById('geminiApiKey').value.trim();
+    localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+    alert('API Key save ho gayi.');
+  }
+
+  function exportStateJson() {
+    const blob = new Blob([JSON.stringify(prefs, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${prefs.seriesName.replace(/\s+/g, '_')}_Part${prefs.partNum}.json`;
+    a.click();
+  }
+
+  function importStateJson(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        prefs = { ...prefs, ...JSON.parse(r.result) };
+        localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+        loadPrefs();
+        drawPreview();
+      } catch (_) { alert('Invalid JSON file.'); }
+    };
+    r.readAsText(file);
+  }
+
+  // Audio loading
+  document.getElementById('audioInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    audioEl.src = URL.createObjectURL(file);
+    audioEl.onloadedmetadata = () => {
+      document.getElementById('inSec').value = 0;
+      document.getElementById('outSec').value = Math.min(120, Math.floor(audioEl.duration));
+    };
+  });
+
+  function setAudioIn() { document.getElementById('inSec').value = audioEl.currentTime.toFixed(1); }
+  function setAudioOut() { document.getElementById('outSec').value = audioEl.currentTime.toFixed(1); }
+  function setAudioRate(r) { audioEl.playbackRate = r; }
+
+  // BG videos playlist
+  document.getElementById('bgVideoInput').addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    files.forEach((file) => {
+      const url = URL.createObjectURL(file);
+      const el = document.createElement('video');
+      el.src = url;
+      el.muted = true;
+      el.loop = true;
+      el.playsInline = true;
+      el.preload = 'auto';
+      el.play().catch(() => {});
+      bgVideos.push({ name: file.name, el, url });
+    });
+    renderBgList();
+    drawPreview();
+  });
+
+  function renderBgList() {
+    const box = document.getElementById('bgList');
+    document.getElementById('bgCount').textContent = bgVideos.length;
+    if (!bgVideos.length) {
+      box.innerHTML = `<div style="font-size:11px;color:var(--muted);text-align:center;padding:10px;">BG videos add karein (loop + auto-rotate).</div>`;
+      return;
+    }
+    box.innerHTML = '';
+    bgVideos.forEach((item, i) => {
+      const div = document.createElement('div');
+      div.className = 'list-item' + (i === activeBgIdx ? ' active' : '');
+      div.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.name)}</span><span>#${i + 1}</span>`;
+      div.onclick = () => { activeBgIdx = i; renderBgList(); drawPreview(); };
+      box.appendChild(div);
+    });
+  }
+
+  // Queue
+  function addClipToQueue() {
+    const start = parseFloat(document.getElementById('inSec').value) || 0;
+    const end = parseFloat(document.getElementById('outSec').value) || (start + 60);
+    if (end <= start) return alert('End Start se bada hona chahiye.');
+    prefs.queue.push({
+      part: prefs.partNum + prefs.queue.length,
+      start,
+      end,
+      urdu: document.getElementById('urduText').value,
+      eng: document.getElementById('engText').value
+    });
+    localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+    renderQueue();
+  }
+
+  function clearQueue() {
+    prefs.queue = [];
+    localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+    renderQueue();
+  }
+
+  function renderQueue() {
+    const box = document.getElementById('queueList');
+    document.getElementById('queueCount').textContent = prefs.queue.length;
+    if (!prefs.queue.length) {
+      box.innerHTML = `<div style="font-size:11px;color:var(--muted);text-align:center;padding:10px;">Queue khali hai.</div>`;
+      return;
+    }
+    box.innerHTML = '';
+    prefs.queue.forEach((q) => {
+      const div = document.createElement('div');
+      div.className = 'q-item';
+      div.innerHTML = `<div class="q-top"><span>PART ${q.part}</span><span>${fmt(q.start)} → ${fmt(q.end)}</span></div><div style="font-size:12px;">${escapeHtml(q.eng)}</div>`;
+      div.onclick = () => {
+        document.getElementById('partNum').value = q.part;
+        document.getElementById('inSec').value = q.start;
+        document.getElementById('outSec').value = q.end;
+        document.getElementById('urduText').value = q.urdu;
+        document.getElementById('engText').value = q.eng;
+        savePrefs();
+        if (audioEl.src) audioEl.currentTime = q.start;
+        drawPreview();
+      };
+      box.appendChild(div);
+    });
+  }
+
+  // Optional AI scan using gemini-3.5-flash-lite
+  async function scanAudioWithAI() {
+    const apiKey = document.getElementById('geminiApiKey').value.trim() || prefs.apiKey;
+    const file = document.getElementById('audioInput').files[0];
+    if (!apiKey) return alert('Pehle Gemini API Key save karein.');
+    if (!file) return alert('Pehle audio file select karein.');
+
+    const btn = document.getElementById('aiBtn');
+    const status = document.getElementById('aiStatus');
+    btn.disabled = true;
+    try {
+      status.textContent = '1/2: Lightweight WAV bana rahe hain...';
+      const wav = await toMonoWav8k(file);
+      const b64 = await blobToBase64(wav);
+      status.textContent = '2/2: Gemini 3.5 Flash-Lite segments nikal raha hai...';
+      const len = document.getElementById('clipLength').value;
+      const prompt = `Listen to this audio series (${prefs.seriesName}) and pick 4-5 strong segments of about ${len}. Return ONLY a JSON array of {"start_sec":number,"end_sec":number,"urdu_title":string,"english_title":string}.`;
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'audio/wav', data: b64 } }] }],
+          generationConfig: { response_mime_type: 'application/json', temperature: 0.4 }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'API error');
+      const clips = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '[]');
+      let nextP = prefs.partNum;
+      clips.forEach(c => {
+        prefs.queue.push({
+          part: nextP++,
+          start: Number(c.start_sec) || 0,
+          end: Number(c.end_sec) || 60,
+          urdu: c.urdu_title || prefs.seriesName,
+          eng: c.english_title || 'Audio Segment'
+        });
+      });
+      localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+      renderQueue();
+      status.textContent = `Done: ${clips.length} clips queue mein add ho gaye.`;
+    } catch (err) {
+      status.textContent = 'Error: ' + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function toMonoWav8k(file) {
+    const buf = await file.arrayBuffer();
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const dec = await ac.decodeAudioData(buf);
+    const rate = 8000;
+    const off = new OfflineAudioContext(1, Math.ceil(dec.duration * rate), rate);
+    const src = off.createBufferSource();
+    src.buffer = dec;
+    src.connect(off.destination);
+    src.start(0);
+    const ren = await off.startRendering();
+    const ch = ren.getChannelData(0);
+    const out = new ArrayBuffer(44 + ch.length * 2);
+    const v = new DataView(out);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + ch.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, ch.length * 2, true);
+    let p = 44;
+    for (let i = 0; i < ch.length; i++, p += 2) {
+      const s = Math.max(-1, Math.min(1, ch[i]));
+      v.setInt16(p, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    return new Blob([out], { type: 'audio/wav' });
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((res) => {
+      const r = new FileReader();
+      r.onloadend = () => res(r.result.split(',')[1]);
+      r.readAsDataURL(blob);
+    });
+  }
+
+  // Canvas & Preview
+  function updateCanvasSize() {
+    const mode = document.getElementById('aspectMode').value;
+    canvas.width = mode === '9:16' ? 540 : 960;
+    canvas.height = mode === '9:16' ? 960 : 540;
+    drawPreview();
+  }
+
+  function drawPreview() {
+    const W = canvas.width, H = canvas.height;
+    const isVert = H > W;
+    const mode = document.getElementById('bgMode').value;
+
+    ctx.fillStyle = '#07090e';
+    ctx.fillRect(0, 0, W, H);
+
+    const bg = bgVideos[activeBgIdx]?.el;
+    if (bg && bg.readyState >= 2) {
+      const vw = bg.videoWidth || 1280, vh = bg.videoHeight || 720;
+      const vr = vw / vh;
+      if (isVert && mode === 'blur') {
+        ctx.save();
+        ctx.filter = 'blur(20px) brightness(0.45)';
+        const bgW = H * vr;
+        ctx.drawImage(bg, (W - bgW) / 2, 0, bgW, H);
+        ctx.restore();
+        const boxH = W / vr;
+        ctx.drawImage(bg, 0, (H - boxH) / 2, W, boxH);
+      } else {
+        const scale = Math.max(W / vw, H / vh);
+        const dw = vw * scale, dh = vh * scale;
+        ctx.drawImage(bg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      }
+    }
+
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, 'rgba(0,0,0,0.65)');
+    grad.addColorStop(0.5, 'rgba(0,0,0,0.2)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.75)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    const series = document.getElementById('seriesName').value;
+    const part = document.getElementById('partNum').value;
+    const urdu = document.getElementById('urduText').value;
+    const eng = document.getElementById('engText').value;
+    const handle = document.getElementById('handleText').value;
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = '800 16px Inter, sans-serif';
+    ctx.fillText(`${series} • PART ${part}`, W / 2, isVert ? 74 : 44);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${isVert ? 28 : 22}px "Noto Nastaliq Urdu", serif`;
+    wrapText(ctx, urdu, W / 2, isVert ? 150 : 100, W - 56, isVert ? 46 : 36);
+
+    ctx.fillStyle = '#fde68a';
+    ctx.font = `700 ${isVert ? 18 : 16}px Inter, sans-serif`;
+    wrapText(ctx, eng, W / 2, isVert ? H - 120 : H - 68, W - 60, 24);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.font = '600 13px Inter, sans-serif';
+    ctx.fillText(handle, W / 2, H - 28);
+  }
+
+  function togglePreview() {
+    if (!audioEl.src) return alert('Pehle audio load karein.');
+    if (!audioEl.paused) { audioEl.pause(); cancelAnimationFrame(rafId); return; }
+    const start = parseFloat(document.getElementById('inSec').value) || 0;
+    const end = parseFloat(document.getElementById('outSec').value) || audioEl.duration;
+    audioEl.currentTime = start;
+    audioEl.play();
+    const step = () => {
+      rotateBgByTime(audioEl.currentTime - start);
+      drawPreview();
+      if (!audioEl.paused && audioEl.currentTime < end) rafId = requestAnimationFrame(step);
+      else audioEl.pause();
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function rotateBgByTime(elapsed) {
+    const interval = Number(document.getElementById('bgSwitchSec').value) || 0;
+    if (!interval || bgVideos.length <= 1) return;
+    const idx = Math.floor(elapsed / interval) % bgVideos.length;
+    if (idx !== activeBgIdx) { activeBgIdx = idx; renderBgList(); }
+  }
+
+  async function renderReel() {
+    if (!audioEl.src) return alert('Pehle audio file load karein.');
+    const start = parseFloat(document.getElementById('inSec').value) || 0;
+    const end = parseFloat(document.getElementById('outSec').value) || 0;
+    const dur = end - start;
+    if (dur <= 0) return alert('Valid Start/End time set karein.');
+
+    const btn = document.getElementById('exportBtn');
+    const bar = document.getElementById('progBar');
+    const fill = document.getElementById('progFill');
+    const status = document.getElementById('exportStatus');
+    btn.disabled = true;
+    bar.style.display = 'block';
+    cancelAnimationFrame(rafId);
+
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      audioSourceNode = audioCtx.createMediaElementSource(audioEl);
+      audioDestNode = audioCtx.createMediaStreamDestination();
+      audioSourceNode.connect(audioDestNode);
+      audioSourceNode.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+    audioEl.pause();
+    audioEl.playbackRate = 1;
+    audioEl.currentTime = start;
+    await new Promise(r => { audioEl.onseeked = r; });
+
+    bgVideos.forEach(b => b.el.play().catch(() => {}));
+
+    const vStream = canvas.captureStream(30);
+    const stream = new MediaStream([...vStream.getVideoTracks(), ...audioDestNode.stream.getAudioTracks()]);
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm';
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      const blob = new Blob(chunks, { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const ratio = document.getElementById('aspectMode').value.replace(':', 'x');
+      a.download = `${prefs.seriesName.replace(/\s+/g, '_')}_Part${prefs.partNum}_${ratio}.webm`;
+      a.click();
+
+      prefs.partNum += 1;
+      document.getElementById('partNum').value = prefs.partNum;
+      localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+      btn.disabled = false;
+      status.textContent = `Ready! Next Part: ${prefs.partNum}`;
+    };
+
+    rec.start();
+    audioEl.play();
+
+    const tick = () => {
+      const elapsed = Math.max(0, audioEl.currentTime - start);
+      rotateBgByTime(elapsed);
+      drawPreview();
+      const pct = Math.min(100, (elapsed / dur) * 100);
+      fill.style.width = pct + '%';
+      status.textContent = `Rendering ${Math.floor(pct)}% (${fmt(elapsed)} / ${fmt(dur)})`;
+      if (!audioEl.paused && audioEl.currentTime < end) requestAnimationFrame(tick);
+      else { audioEl.pause(); rec.stop(); }
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = String(text || '').split(' ');
+    let line = '';
+    for (let i = 0; i < words.length; i++) {
+      const test = line + words[i] + ' ';
+      if (ctx.measureText(test).width > maxW && i > 0) {
+        ctx.fillText(line.trim(), x, y);
+        line = words[i] + ' ';
+        y += lh;
+      } else line = test;
+    }
+    ctx.fillText(line.trim(), x, y);
+  }
+
+  function fmt(s) {
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m}:${sec < 10 ? '0' + sec : sec}`;
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  loadPrefs();
+  drawPreview();
+</script>
+</body>
+</html>
