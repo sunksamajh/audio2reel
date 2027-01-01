@@ -168,6 +168,7 @@
 
     audio#sourceAudio { width: 100%; margin-top: 4px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 
     .ai-box {
@@ -270,16 +271,16 @@
 
     <div class="ai-box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <strong style="font-size:12px;color:#ddd6fe;">✨ AI Hook Finder & Auto Urdu Captions</strong>
+        <strong style="font-size:12px;color:#ddd6fe;">AI Hook Finder & Auto Urdu Captions</strong>
         <select id="clipLength" style="width:155px;">
-          <option value="45-90 seconds">45–90s (Short)</option>
-          <option value="2-3 minutes" selected>2–3 min (Standard)</option>
-          <option value="3-5 minutes">3–5 min (Story)</option>
+          <option value="45-90 seconds">45-90s (Short)</option>
+          <option value="2-3 minutes" selected>2-3 min (Standard)</option>
+          <option value="3-5 minutes">3-5 min (Story)</option>
         </select>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <button class="btn-ai" id="aiBtn" onclick="scanAudioWithAI()">✨ Find Best Clips</button>
-        <button class="btn-ai" id="capAiBtn" onclick="generateUrduCaptionsAI()">📝 Auto Urdu Captions (Cut)</button>
+        <button class="btn-ai" id="aiBtn" onclick="scanAudioWithAI()">Find Best Clips</button>
+        <button class="btn-ai" id="capAiBtn" onclick="generateUrduCaptionsAI()">Auto Urdu Captions (Cut)</button>
       </div>
       <span class="status-msg" id="aiStatus">Start/End set karke "Auto Urdu Captions" dabayein to line-by-line Urdu subtitles ban jayenge.</span>
     </div>
@@ -366,13 +367,39 @@
       </div>
       <div>
         <label>Word Glow Strength: <span id="glowVal">18px</span></label>
-        <input type="range" id="glowStrength" min="0" max="36" step="2" value="18" oninput="document.getElementById('glowVal').innerText=this.value+'px';drawPreview();" style="width:100%;" />
+        <input type="range" id="glowStrength" min="0" max="36" step="2" value="18" oninput="document.getElementById('glowVal').innerText=this.value+'px';savePrefs();drawPreview();" style="width:100%;" />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label>Glow Sync Offset: <span id="syncVal">0.0s</span></label>
+        <input type="range" id="syncOffset" min="-2" max="2" step="0.1" value="0" oninput="document.getElementById('syncVal').innerText=Number(this.value).toFixed(1)+'s';savePrefs();drawPreview();" style="width:100%;" />
+      </div>
+      <div>
+        <label>Caption Font Size: <span id="capSizeVal">26px</span></label>
+        <input type="range" id="capFontSize" min="18" max="38" step="2" value="26" oninput="document.getElementById('capSizeVal').innerText=this.value+'px';savePrefs();drawPreview();" style="width:100%;" />
       </div>
     </div>
 
     <div>
-      <label>Caption Font Size: <span id="capSizeVal">26px</span></label>
-      <input type="range" id="capFontSize" min="18" max="38" step="2" value="26" oninput="document.getElementById('capSizeVal').innerText=this.value+'px';drawPreview();" style="width:100%;" />
+      <label>Caption Position Presets</label>
+      <div class="grid-3">
+        <button class="btn-ghost" onclick="setCaptionPreset('top')">Top</button>
+        <button class="btn-ghost" onclick="setCaptionPreset('center')">Center</button>
+        <button class="btn-ghost" onclick="setCaptionPreset('bottom')">Bottom</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label>Vertical Pos (Y): <span id="capYVal">76%</span></label>
+        <input type="range" id="capYPercent" min="14" max="90" step="1" value="76" oninput="document.getElementById('capYVal').innerText=this.value+'%';savePrefs();drawPreview();" style="width:100%;" />
+      </div>
+      <div>
+        <label>Horizontal Offset (X): <span id="capXVal">0px</span></label>
+        <input type="range" id="capXOffset" min="-160" max="160" step="5" value="0" oninput="document.getElementById('capXVal').innerText=this.value+'px';savePrefs();drawPreview();" style="width:100%;" />
+      </div>
     </div>
   </div>
 
@@ -380,7 +407,7 @@
   <div class="card">
     <div class="card-title">
       <span>2. Live Preview & Word-Glow Subtitles</span>
-      <button class="btn-ghost" style="padding:4px 8px;font-size:11px;" onclick="togglePreview()">▶ Preview</button>
+      <button class="btn-ghost" style="padding:4px 8px;font-size:11px;" onclick="togglePreview()">Preview</button>
     </div>
 
     <div class="canvas-wrap">
@@ -409,13 +436,13 @@
     <div id="exportStatus" style="font-size:11px;color:var(--muted);text-align:center;"></div>
 
     <button class="btn-green" id="exportBtn" style="justify-content:center;padding:11px;font-size:13px;" onclick="renderReel()">
-      🎬 Render & Download Video
+      Render & Download Video
     </button>
   </div>
 </div>
 
 <script>
-  const PREF_KEY = 'sunksamajh_audio2reel_v5';
+  const PREF_KEY = 'sunksamajh_audio2reel_v6';
   let prefs = {
     apiKey: '',
     seriesName: 'FAZAIL-E-AMAAL',
@@ -424,6 +451,10 @@
     urduFont: '"Noto Nastaliq Urdu", serif',
     uiFont: '"Plus Jakarta Sans", sans-serif',
     glowStrength: 18,
+    syncOffset: 0,
+    capFontSize: 26,
+    capYPercent: 76,
+    capXOffset: 0,
     queue: []
   };
   let bgVideos = [];
@@ -439,10 +470,22 @@
   function applyFonts() {
     prefs.urduFont = document.getElementById('urduFontSelect').value || '"Noto Nastaliq Urdu", serif';
     prefs.uiFont = document.getElementById('uiFontSelect').value || '"Plus Jakarta Sans", sans-serif';
-    prefs.glowStrength = Number(document.getElementById('glowStrength').value) || 0;
     document.documentElement.style.setProperty('--urdu-font', prefs.urduFont);
     document.documentElement.style.setProperty('--ui-font', prefs.uiFont);
-    localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+    savePrefs();
+  }
+
+  function setCaptionPreset(pos) {
+    const yEl = document.getElementById('capYPercent');
+    const xEl = document.getElementById('capXOffset');
+    if (pos === 'top') yEl.value = 26;
+    if (pos === 'center') yEl.value = 52;
+    if (pos === 'bottom') yEl.value = 80;
+    xEl.value = 0;
+    document.getElementById('capYVal').innerText = yEl.value + '%';
+    document.getElementById('capXVal').innerText = '0px';
+    savePrefs();
+    drawPreview();
   }
 
   function loadPrefs() {
@@ -456,9 +499,26 @@
     document.getElementById('handleText').value = prefs.handle || '@SunksamajhOfficial';
     document.getElementById('urduFontSelect').value = prefs.urduFont || '"Noto Nastaliq Urdu", serif';
     document.getElementById('uiFontSelect').value = prefs.uiFont || '"Plus Jakarta Sans", sans-serif';
-    document.getElementById('glowStrength').value = prefs.glowStrength ?? 18;
-    document.getElementById('glowVal').innerText = (prefs.glowStrength ?? 18) + 'px';
-    applyFonts();
+
+    const glow = prefs.glowStrength ?? 18;
+    const sync = prefs.syncOffset ?? 0;
+    const capSize = prefs.capFontSize ?? 26;
+    const capY = prefs.capYPercent ?? 76;
+    const capX = prefs.capXOffset ?? 0;
+
+    document.getElementById('glowStrength').value = glow;
+    document.getElementById('glowVal').innerText = glow + 'px';
+    document.getElementById('syncOffset').value = sync;
+    document.getElementById('syncVal').innerText = Number(sync).toFixed(1) + 's';
+    document.getElementById('capFontSize').value = capSize;
+    document.getElementById('capSizeVal').innerText = capSize + 'px';
+    document.getElementById('capYPercent').value = capY;
+    document.getElementById('capYVal').innerText = capY + '%';
+    document.getElementById('capXOffset').value = capX;
+    document.getElementById('capXVal').innerText = capX + 'px';
+
+    document.documentElement.style.setProperty('--urdu-font', prefs.urduFont);
+    document.documentElement.style.setProperty('--ui-font', prefs.uiFont);
     renderQueue();
   }
 
@@ -467,6 +527,10 @@
     prefs.partNum = Number(document.getElementById('partNum').value) || 1;
     prefs.handle = document.getElementById('handleText').value.trim() || '@SunksamajhOfficial';
     prefs.glowStrength = Number(document.getElementById('glowStrength').value) || 0;
+    prefs.syncOffset = Number(document.getElementById('syncOffset').value) || 0;
+    prefs.capFontSize = Number(document.getElementById('capFontSize').value) || 26;
+    prefs.capYPercent = Number(document.getElementById('capYPercent').value) || 76;
+    prefs.capXOffset = Number(document.getElementById('capXOffset').value) || 0;
     localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
   }
 
@@ -583,7 +647,7 @@
     prefs.queue.forEach((q) => {
       const div = document.createElement('div');
       div.className = 'q-item';
-      div.innerHTML = `<div class="q-top"><span>PART ${q.part}</span><span>${fmt(q.start)} → ${fmt(q.end)}</span></div><div class="urdu-font" style="font-size:13px;">${escapeHtml(q.urdu)}</div>`;
+      div.innerHTML = `<div class="q-top"><span>PART ${q.part}</span><span>${fmt(q.start)} -> ${fmt(q.end)}</span></div><div class="urdu-font" style="font-size:13px;">${escapeHtml(q.urdu)}</div>`;
       div.onclick = () => {
         document.getElementById('partNum').value = q.part;
         document.getElementById('inSec').value = q.start;
@@ -619,7 +683,23 @@
 
   function getActiveCaptionSegment(relSec) {
     if (!parsedCaptions.length) return null;
-    return parsedCaptions.find(c => relSec >= c.start && relSec <= c.end) || null;
+    // Slight lookahead tolerance so boundaries don't flicker
+    return parsedCaptions.find(c => relSec >= (c.start - 0.08) && relSec <= (c.end + 0.08)) || null;
+  }
+
+  function getWeightedWordIndex(words, elapsedInSeg, segDur) {
+    if (!words.length) return 0;
+    const weights = words.map(w => Math.max(2.5, w.replace(/[^\u0600-\u06FFa-zA-Z0-9]/g, '').length + 1.4));
+    const totalW = weights.reduce((a, b) => a + b, 0);
+    const clamped = Math.min(Math.max(0, elapsedInSeg), Math.max(0.2, segDur));
+    const targetW = (clamped / Math.max(0.2, segDur)) * totalW;
+
+    let acc = 0;
+    for (let i = 0; i < words.length; i++) {
+      acc += weights[i];
+      if (targetW <= acc) return i;
+    }
+    return words.length - 1;
   }
 
   async function scanAudioWithAI() {
@@ -680,7 +760,7 @@
 
       status.textContent = '2/2: Gemini 3.5 Flash-Lite line-by-line Urdu captions likh raha hai...';
       const clipDur = (end - start).toFixed(1);
-      const prompt = `Transcribe this Urdu speech clip (duration ${clipDur} seconds) into accurate, natural Urdu script (Nastaliq spelling) broken into short subtitle phrases of 3 to 6 seconds each (6 to 10 words per subtitle).
+      const prompt = `Transcribe this Urdu speech clip (duration ${clipDur} seconds) into accurate, natural Urdu script (Nastaliq spelling) broken into short subtitle phrases of 2.5 to 4.5 seconds each (4 to 7 words per subtitle) with tight speech boundaries so word glow matches speech.
 Timestamps MUST be relative to the start of this clip (starting at 0.0 up to ${clipDur}).
 Do NOT use backslash escapes or unicode escapes (\\u). Write plain UTF-8 Urdu characters only.
 Return ONLY a valid JSON array of objects with exact keys:
@@ -695,7 +775,7 @@ Return ONLY a valid JSON array of objects with exact keys:
       document.getElementById('captionEditor').value = formatted;
       parseCaptionEditor();
       drawPreview();
-      status.textContent = `Done! ${subs.length} Urdu caption lines tayyar hain. ▶ Preview dabakar check karein.`;
+      status.textContent = `Done! ${subs.length} Urdu caption lines tayyar hain. Glow Sync Offset se fine-tune kar sakte hain.`;
     } catch (err) {
       status.textContent = 'Caption Error: ' + err.message;
     } finally {
@@ -714,55 +794,33 @@ Return ONLY a valid JSON array of objects with exact keys:
 
       while (i < src.length) {
         const ch = src[i];
-
         if (!inString) {
           if (ch === '"') inString = true;
           out += ch;
           i++;
           continue;
         }
-
         if (ch === '"') {
           inString = false;
           out += ch;
           i++;
           continue;
         }
-
         if (ch === '\\') {
           const next = src[i + 1];
-          if (next === undefined) {
-            out += '\\\\';
-            i++;
-            continue;
-          }
+          if (next === undefined) { out += '\\\\'; i++; continue; }
           if (next === 'u') {
             const hex4 = src.slice(i + 2, i + 6);
-            if (/^[0-9a-fA-F]{4}$/.test(hex4)) {
-              out += '\\u' + hex4;
-              i += 6;
-            } else {
-              out += '\\\\u';
-              i += 2;
-            }
+            if (/^[0-9a-fA-F]{4}$/.test(hex4)) { out += '\\u' + hex4; i += 6; }
+            else { out += '\\\\u'; i += 2; }
             continue;
           }
-          if ('"\\/bfnrt'.includes(next)) {
-            out += '\\' + next;
-            i += 2;
-            continue;
-          }
+          if ('"\\/bfnrt'.includes(next)) { out += '\\' + next; i += 2; continue; }
           out += '\\\\' + next;
           i += 2;
           continue;
         }
-
-        if (ch === '\n' || ch === '\r') {
-          out += '\\n';
-          i++;
-          continue;
-        }
-
+        if (ch === '\n' || ch === '\r') { out += '\\n'; i++; continue; }
         out += ch;
         i++;
       }
@@ -772,35 +830,20 @@ Return ONLY a valid JSON array of objects with exact keys:
     const candidates = [text];
     const startIdx = text.indexOf('[');
     const endIdx = text.lastIndexOf(']');
-    if (startIdx !== -1 && endIdx > startIdx) {
-      candidates.push(text.slice(startIdx, endIdx + 1));
-    }
+    if (startIdx !== -1 && endIdx > startIdx) candidates.push(text.slice(startIdx, endIdx + 1));
 
     for (const cand of candidates) {
-      try {
-        const parsed = JSON.parse(cand);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (_) {}
-
-      try {
-        const repaired = repairJsonEscapes(cand);
-        const parsed = JSON.parse(repaired);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (_) {}
+      try { const parsed = JSON.parse(cand); if (Array.isArray(parsed)) return parsed; } catch (_) {}
+      try { const parsed = JSON.parse(repairJsonEscapes(cand)); if (Array.isArray(parsed)) return parsed; } catch (_) {}
     }
 
     const fallback = [];
     const objRegex = /"start"\s*:\s*([0-9.]+)[\s\S]*?"end"\s*:\s*([0-9.]+)[\s\S]*?"urdu"\s*:\s*"([\s\S]*?)"(?=\s*[,}\]])/g;
     let m;
     while ((m = objRegex.exec(text)) !== null) {
-      fallback.push({
-        start: Number(m[1]),
-        end: Number(m[2]),
-        urdu: m[3].replace(/\\+/g, ' ').trim()
-      });
+      fallback.push({ start: Number(m[1]), end: Number(m[2]), urdu: m[3].replace(/\\+/g, ' ').trim() });
     }
     if (fallback.length) return fallback;
-
     throw new Error('Model ne invalid JSON bheja, dobara try karein.');
   }
 
@@ -869,7 +912,6 @@ Return ONLY a valid JSON array of objects with exact keys:
     const widths = words.map(w => ctx.measureText(w.text).width);
     const totalW = widths.reduce((a, b) => a + b, 0) + Math.max(0, words.length - 1) * spaceW;
 
-    // Draw right-to-left for Urdu/Arabic feel while keeping clean canvas flow
     let cursorX = x + totalW / 2;
     ctx.textAlign = 'right';
     ctx.font = lineFont;
@@ -950,37 +992,42 @@ Return ONLY a valid JSON array of objects with exact keys:
     wrapText(ctx, urduTitle, W / 2, isVert ? 132 : 88, W - 56, isVert ? 42 : 34);
 
     const start = parseFloat(document.getElementById('inSec').value) || 0;
-    const relTime = Math.max(0, (audioEl.currentTime || start) - start);
+    const syncOffset = Number(document.getElementById('syncOffset').value) || 0;
+    const relTime = Math.max(0, (audioEl.currentTime || start) - start + syncOffset);
     const activeSeg = getActiveCaptionSegment(relTime);
     const liveSub = activeSeg ? activeSeg.text : (parsedCaptions[0]?.text || '');
 
     if (liveSub) {
       const subFontSize = Number(document.getElementById('capFontSize').value) || 26;
       const glowPx = Number(document.getElementById('glowStrength').value) || 0;
+      const yPct = Number(document.getElementById('capYPercent').value) || 76;
+      const xOff = Number(document.getElementById('capXOffset').value) || 0;
       const lineFont = `700 ${subFontSize}px ${prefs.urduFont}`;
       ctx.font = lineFont;
 
       const rawWords = liveSub.split(/\s+/).filter(Boolean);
       const segDur = activeSeg ? Math.max(0.4, activeSeg.end - activeSeg.start) : 4;
-      const progress = activeSeg
-        ? Math.min(0.999, Math.max(0, (relTime - activeSeg.start) / segDur))
-        : 0;
+      const elapsedInSeg = activeSeg ? (relTime - activeSeg.start) : 0;
       const activeWordIdx = audioEl.paused && !activeSeg
         ? 0
-        : Math.min(rawWords.length - 1, Math.floor(progress * rawWords.length));
+        : getWeightedWordIndex(rawWords, elapsedInSeg, segDur);
 
       const wordObjs = rawWords.map((text, idx) => ({ text, idx }));
-      const lines = getWrappedWordLines(ctx, wordObjs, W - 76);
+      const boxW = Math.min(W - 56, W - 40);
+      const lines = getWrappedWordLines(ctx, wordObjs, boxW - 36);
       const lineH = Math.round(subFontSize * 1.85);
       const boxH = lines.length * lineH + 26;
-      const boxY = isVert ? H - 150 - boxH : H - 70 - boxH;
+
+      const centerX = Math.max(boxW / 2 + 16, Math.min(W - boxW / 2 - 16, W / 2 + xOff));
+      const boxX = centerX - boxW / 2;
+      const boxY = Math.max(85, Math.min(H - 65 - boxH, (H * (yPct / 100)) - boxH / 2));
 
       ctx.fillStyle = 'rgba(11, 14, 20, 0.8)';
-      roundRect(ctx, 28, boxY, W - 56, boxH, 14, true);
+      roundRect(ctx, boxX, boxY, boxW, boxH, 14, true);
 
       lines.forEach((lineWords, idx) => {
         const y = boxY + 14 + lineH * (idx + 0.72);
-        drawGlowLine(ctx, lineWords, activeWordIdx, W / 2, y, lineFont, glowPx);
+        drawGlowLine(ctx, lineWords, activeWordIdx, centerX, y, lineFont, glowPx);
       });
     }
 
