@@ -87,7 +87,7 @@
     .btn-ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
     .btn-ghost:hover:not(:disabled) { border-color: var(--accent); }
 
-    input[type="text"], input[type="number"], select {
+    input[type="text"], input[type="number"], select, textarea {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
@@ -97,11 +97,17 @@
       font-family: inherit;
       width: 100%;
     }
+    textarea#captionEditor {
+      min-height: 115px;
+      resize: vertical;
+      line-height: 1.7;
+      font-size: 12px;
+    }
     label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; font-weight: 600; }
 
     .workspace {
       display: grid;
-      grid-template-columns: 280px 1fr 340px;
+      grid-template-columns: 275px 1fr 355px;
       gap: 14px;
       padding: 14px;
       flex: 1;
@@ -115,7 +121,7 @@
       padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
     }
     .card-title {
       font-size: 12px;
@@ -181,10 +187,10 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px;
-      min-height: 360px;
+      min-height: 330px;
     }
     canvas#reelCanvas {
-      max-height: 410px;
+      max-height: 380px;
       max-width: 100%;
       border-radius: 8px;
     }
@@ -203,14 +209,14 @@
 
 <header>
   <div class="brand">
-    <div class="brand-badge">AUDIO REEL</div>
+    <div class="brand-badge">AUDIO2REEL</div>
     <div>
       <h1>Series Audio-to-Reel Studio</h1>
-      <span>Kisi bhi audio series (jaise Fazail-e-Amaal) + BG videos se reels banao</span>
+      <span>Audio Series + BG Videos + Auto Line-by-Line Urdu Captions</span>
     </div>
   </div>
   <div class="api-bar">
-    <input type="password" id="geminiApiKey" placeholder="Optional Gemini API Key (AIza...)" />
+    <input type="password" id="geminiApiKey" placeholder="Paste Gemini API Key (AIza...)" />
     <button class="btn-ghost" onclick="saveApiKey()">Save Key</button>
     <button class="btn-ghost" onclick="exportStateJson()">Export JSON</button>
     <button class="btn-ghost" onclick="document.getElementById('importJsonInput').click()">Import JSON</button>
@@ -262,7 +268,7 @@
 
     <div class="ai-box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <strong style="font-size:12px;color:#ddd6fe;">✨ AI Auto-Find Best Segments (Gemini 3.5 Flash-Lite)</strong>
+        <strong style="font-size:12px;color:#ddd6fe;">✨ AI Hook Finder & Auto Urdu Captions</strong>
         <select id="clipLength" style="width:155px;">
           <option value="45-90 seconds">45–90s (Short)</option>
           <option value="2-3 minutes" selected>2–3 min (Standard)</option>
@@ -270,23 +276,24 @@
         </select>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <button class="btn-ai" id="aiBtn" onclick="scanAudioWithAI()">✨ Scan Audio & Queue Clips</button>
-        <span class="status-msg" id="aiStatus">Manual cut bilkul free hai; AI scan ke liye key save karein.</span>
+        <button class="btn-ai" id="aiBtn" onclick="scanAudioWithAI()">✨ Find Best Clips</button>
+        <button class="btn-ai" id="capAiBtn" onclick="generateUrduCaptionsAI()">📝 Auto Urdu Captions (Cut)</button>
       </div>
+      <span class="status-msg" id="aiStatus">Start/End set karke "Auto Urdu Captions" dabayein to line-by-line Urdu subtitles ban jayenge.</span>
     </div>
 
     <div class="grid-2">
       <div>
         <label>Start (sec)</label>
         <div style="display:flex;gap:6px;">
-          <input type="number" id="inSec" step="0.1" value="0" />
+          <input type="number" id="inSec" step="0.1" value="0" onchange="drawPreview()" />
           <button class="btn-ghost" onclick="setAudioIn()">Set In</button>
         </div>
       </div>
       <div>
         <label>End (sec)</label>
         <div style="display:flex;gap:6px;">
-          <input type="number" id="outSec" step="0.1" value="90" />
+          <input type="number" id="outSec" step="0.1" value="90" onchange="drawPreview()" />
           <button class="btn-ghost" onclick="setAudioOut()">Set Out</button>
         </div>
       </div>
@@ -316,16 +323,22 @@
       </div>
     </div>
 
-    <div>
-      <label>BG Switch Every (sec, 0 = single clip): <span id="switchVal">20s</span></label>
-      <input type="range" id="bgSwitchSec" min="0" max="60" step="5" value="20" oninput="document.getElementById('switchVal').innerText=this.value+'s'" style="width:100%;" />
+    <div class="grid-2">
+      <div>
+        <label>BG Switch Every: <span id="switchVal">20s</span></label>
+        <input type="range" id="bgSwitchSec" min="0" max="60" step="5" value="20" oninput="document.getElementById('switchVal').innerText=this.value+'s'" style="width:100%;" />
+      </div>
+      <div>
+        <label>Caption Font Size: <span id="capSizeVal">26px</span></label>
+        <input type="range" id="capFontSize" min="18" max="38" step="2" value="26" oninput="document.getElementById('capSizeVal').innerText=this.value+'px';drawPreview();" style="width:100%;" />
+      </div>
     </div>
   </div>
 
-  <!-- RIGHT: PREVIEW, CAPTIONS & EXPORT -->
+  <!-- RIGHT: PREVIEW, LINE-BY-LINE CAPTIONS & EXPORT -->
   <div class="card">
     <div class="card-title">
-      <span>2. Live Preview & Export</span>
+      <span>2. Live Preview & Urdu Subtitles</span>
       <button class="btn-ghost" style="padding:4px 8px;font-size:11px;" onclick="togglePreview()">▶ Preview</button>
     </div>
 
@@ -334,18 +347,21 @@
     </div>
 
     <div>
-      <label>Urdu Headline</label>
+      <label>Top Urdu Headline</label>
       <input type="text" id="urduText" class="urdu-font" value="فضائلِ اعمال کا ایک ایمان افروز واقعہ" oninput="drawPreview()" />
     </div>
 
     <div>
-      <label>English Caption</label>
-      <input type="text" id="engText" value="Faith-reviving lesson from Fazail-e-Amaal" oninput="drawPreview()" />
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <label style="margin:0;">Line-by-Line Urdu Captions ([start - end] text)</label>
+        <button class="btn-ghost" style="padding:2px 7px;font-size:10px;" onclick="clearCaptions()">Clear</button>
+      </div>
+      <textarea id="captionEditor" placeholder="[0.0 - 4.5] السلام علیکم ورحمۃ اللہ&#10;[4.5 - 9.0] آج ہم ایک ایمان افروز واقعہ سنیں گے" oninput="parseCaptionEditor();drawPreview();"></textarea>
     </div>
 
     <div>
       <label>Footer Handle</label>
-      <input type="text" id="handleText" value="@SunksamajhOfficial" oninput="drawPreview()" />
+      <input type="text" id="handleText" value="@SunksamajhOfficial" oninput="savePrefs();drawPreview();" />
     </div>
 
     <div class="progress-bar" id="progBar"><div class="progress-fill" id="progFill"></div></div>
@@ -358,10 +374,11 @@
 </div>
 
 <script>
-  const PREF_KEY = 'sunksamajh_audio_reel_prefs_v1';
+  const PREF_KEY = 'sunksamajh_audio2reel_v2';
   let prefs = { apiKey: '', seriesName: 'FAZAIL-E-AMAAL', partNum: 1, handle: '@SunksamajhOfficial', queue: [] };
-  let bgVideos = []; // { name, el, url }
+  let bgVideos = [];
   let activeBgIdx = 0;
+  let parsedCaptions = []; // [{ start, end, text }] relative to clip start (0..dur)
 
   const audioEl = document.getElementById('sourceAudio');
   const canvas = document.getElementById('reelCanvas');
@@ -425,11 +442,15 @@
     audioEl.onloadedmetadata = () => {
       document.getElementById('inSec').value = 0;
       document.getElementById('outSec').value = Math.min(120, Math.floor(audioEl.duration));
+      drawPreview();
     };
   });
 
-  function setAudioIn() { document.getElementById('inSec').value = audioEl.currentTime.toFixed(1); }
-  function setAudioOut() { document.getElementById('outSec').value = audioEl.currentTime.toFixed(1); }
+  audioEl.addEventListener('timeupdate', drawPreview);
+  audioEl.addEventListener('seeked', drawPreview);
+
+  function setAudioIn() { document.getElementById('inSec').value = audioEl.currentTime.toFixed(1); drawPreview(); }
+  function setAudioOut() { document.getElementById('outSec').value = audioEl.currentTime.toFixed(1); drawPreview(); }
   function setAudioRate(r) { audioEl.playbackRate = r; }
 
   // BG videos playlist
@@ -477,7 +498,7 @@
       start,
       end,
       urdu: document.getElementById('urduText').value,
-      eng: document.getElementById('engText').value
+      captionsRaw: document.getElementById('captionEditor').value
     });
     localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
     renderQueue();
@@ -500,13 +521,14 @@
     prefs.queue.forEach((q) => {
       const div = document.createElement('div');
       div.className = 'q-item';
-      div.innerHTML = `<div class="q-top"><span>PART ${q.part}</span><span>${fmt(q.start)} → ${fmt(q.end)}</span></div><div style="font-size:12px;">${escapeHtml(q.eng)}</div>`;
+      div.innerHTML = `<div class="q-top"><span>PART ${q.part}</span><span>${fmt(q.start)} → ${fmt(q.end)}</span></div><div class="urdu-font" style="font-size:13px;">${escapeHtml(q.urdu)}</div>`;
       div.onclick = () => {
         document.getElementById('partNum').value = q.part;
         document.getElementById('inSec').value = q.start;
         document.getElementById('outSec').value = q.end;
         document.getElementById('urduText').value = q.urdu;
-        document.getElementById('engText').value = q.eng;
+        document.getElementById('captionEditor').value = q.captionsRaw || '';
+        parseCaptionEditor();
         savePrefs();
         if (audioEl.src) audioEl.currentTime = q.start;
         drawPreview();
@@ -515,7 +537,32 @@
     });
   }
 
-  // Optional AI scan using gemini-3.5-flash-lite
+  // Captions Parser & Formatter
+  function parseCaptionEditor() {
+    const lines = document.getElementById('captionEditor').value.split('\n');
+    const out = [];
+    for (const line of lines) {
+      const m = line.trim().match(/^\[(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\]\s*(.+)$/);
+      if (m) {
+        out.push({ start: parseFloat(m[1]), end: parseFloat(m[2]), text: m[3].trim() });
+      }
+    }
+    parsedCaptions = out;
+  }
+
+  function clearCaptions() {
+    document.getElementById('captionEditor').value = '';
+    parsedCaptions = [];
+    drawPreview();
+  }
+
+  function getActiveCaption(relSec) {
+    if (!parsedCaptions.length) return '';
+    const hit = parsedCaptions.find(c => relSec >= c.start && relSec <= c.end);
+    return hit ? hit.text : '';
+  }
+
+  // AI 1: Find Best Hooks
   async function scanAudioWithAI() {
     const apiKey = document.getElementById('geminiApiKey').value.trim() || prefs.apiKey;
     const file = document.getElementById('audioInput').files[0];
@@ -527,22 +574,12 @@
     btn.disabled = true;
     try {
       status.textContent = '1/2: Lightweight WAV bana rahe hain...';
-      const wav = await toMonoWav8k(file);
+      const wav = await toMonoWav8k(file, 0, null);
       const b64 = await blobToBase64(wav);
-      status.textContent = '2/2: Gemini 3.5 Flash-Lite segments nikal raha hai...';
+      status.textContent = '2/2: Gemini 3.5 Flash-Lite best hooks dhoondh raha hai...';
       const len = document.getElementById('clipLength').value;
-      const prompt = `Listen to this audio series (${prefs.seriesName}) and pick 4-5 strong segments of about ${len}. Return ONLY a JSON array of {"start_sec":number,"end_sec":number,"urdu_title":string,"english_title":string}.`;
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'audio/wav', data: b64 } }] }],
-          generationConfig: { response_mime_type: 'application/json', temperature: 0.4 }
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'API error');
-      const clips = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '[]');
+      const prompt = `Listen to this Urdu Islamic audio (${prefs.seriesName}) and pick 4-5 strong self-contained segments of about ${len}. Return ONLY a JSON array of {"start_sec":number,"end_sec":number,"urdu_title":string}.`;
+      const clips = await callGeminiJson(apiKey, prompt, b64);
       let nextP = prefs.partNum;
       clips.forEach(c => {
         prefs.queue.push({
@@ -550,12 +587,12 @@
           start: Number(c.start_sec) || 0,
           end: Number(c.end_sec) || 60,
           urdu: c.urdu_title || prefs.seriesName,
-          eng: c.english_title || 'Audio Segment'
+          captionsRaw: ''
         });
       });
       localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
       renderQueue();
-      status.textContent = `Done: ${clips.length} clips queue mein add ho gaye.`;
+      status.textContent = `Done: ${clips.length} clips queue mein add ho gaye. Clip select karke "Auto Urdu Captions" chalayein.`;
     } catch (err) {
       status.textContent = 'Error: ' + err.message;
     } finally {
@@ -563,29 +600,91 @@
     }
   }
 
-  async function toMonoWav8k(file) {
+  // AI 2: Auto Line-by-Line Urdu Captions for Selected Cut
+  async function generateUrduCaptionsAI() {
+    const apiKey = document.getElementById('geminiApiKey').value.trim() || prefs.apiKey;
+    const file = document.getElementById('audioInput').files[0];
+    if (!apiKey) return alert('Pehle Gemini API Key save karein.');
+    if (!file) return alert('Pehle audio file select karein.');
+
+    const start = parseFloat(document.getElementById('inSec').value) || 0;
+    const end = parseFloat(document.getElementById('outSec').value) || 0;
+    if (end <= start) return alert('Valid Start aur End time set karein.');
+
+    const btn = document.getElementById('capAiBtn');
+    const status = document.getElementById('aiStatus');
+    btn.disabled = true;
+
+    try {
+      status.textContent = `1/2: Clip (${fmt(start)} - ${fmt(end)}) ki audio crop kar rahe hain...`;
+      const wav = await toMonoWav8k(file, start, end);
+      const b64 = await blobToBase64(wav);
+
+      status.textContent = '2/2: Gemini 3.5 Flash-Lite line-by-line Urdu captions likh raha hai...';
+      const clipDur = (end - start).toFixed(1);
+      const prompt = `Transcribe this Urdu speech clip (duration ${clipDur} seconds) into accurate, natural Urdu script (Nastaliq spelling) broken into short subtitle phrases of 3 to 6 seconds each (6 to 10 words per subtitle).
+Timestamps MUST be relative to the start of this clip (starting at 0.0 up to ${clipDur}).
+Return ONLY a valid JSON array of objects with exact keys:
+- "start": number (seconds from 0.0)
+- "end": number (seconds)
+- "urdu": string (clean Urdu subtitle text)`;
+
+      const subs = await callGeminiJson(apiKey, prompt, b64);
+      if (!Array.isArray(subs) || !subs.length) throw new Error('Captions generate nahi ho sake.');
+
+      const formatted = subs.map(s => `[${Number(s.start).toFixed(1)} - ${Number(s.end).toFixed(1)}] ${String(s.urdu || '').trim()}`).join('\n');
+      document.getElementById('captionEditor').value = formatted;
+      parseCaptionEditor();
+      drawPreview();
+      status.textContent = `Done! ${subs.length} Urdu caption lines tayyar hain. ▶ Preview dabakar check karein.`;
+    } catch (err) {
+      status.textContent = 'Caption Error: ' + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function callGeminiJson(apiKey, prompt, base64Audio) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'audio/wav', data: base64Audio } }] }],
+        generationConfig: { response_mime_type: 'application/json', temperature: 0.25 }
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'Gemini API error');
+    return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '[]');
+  }
+
+  // Extract & downsample specific [startSec, endSec] range to 8kHz Mono WAV
+  async function toMonoWav8k(file, startSec = 0, endSec = null) {
     const buf = await file.arrayBuffer();
     const ac = new (window.AudioContext || window.webkitAudioContext)();
     const dec = await ac.decodeAudioData(buf);
+    const s = Math.max(0, startSec);
+    const e = endSec ? Math.min(dec.duration, endSec) : dec.duration;
+    const dur = Math.max(0.5, e - s);
     const rate = 8000;
-    const off = new OfflineAudioContext(1, Math.ceil(dec.duration * rate), rate);
+    const off = new OfflineAudioContext(1, Math.ceil(dur * rate), rate);
     const src = off.createBufferSource();
     src.buffer = dec;
     src.connect(off.destination);
-    src.start(0);
+    src.start(0, s, dur);
     const ren = await off.startRendering();
     const ch = ren.getChannelData(0);
     const out = new ArrayBuffer(44 + ch.length * 2);
     const v = new DataView(out);
-    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
     w(0, 'RIFF'); v.setUint32(4, 36 + ch.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
     v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
     v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
     w(36, 'data'); v.setUint32(40, ch.length * 2, true);
     let p = 44;
     for (let i = 0; i < ch.length; i++, p += 2) {
-      const s = Math.max(-1, Math.min(1, ch[i]));
-      v.setInt16(p, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      const val = Math.max(-1, Math.min(1, ch[i]));
+      v.setInt16(p, val < 0 ? val * 0x8000 : val * 0x7FFF, true);
     }
     return new Blob([out], { type: 'audio/wav' });
   }
@@ -634,34 +733,52 @@
     }
 
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, 'rgba(0,0,0,0.65)');
-    grad.addColorStop(0.5, 'rgba(0,0,0,0.2)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.75)');
+    grad.addColorStop(0, 'rgba(0,0,0,0.68)');
+    grad.addColorStop(0.5, 'rgba(0,0,0,0.22)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.82)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
     const series = document.getElementById('seriesName').value;
     const part = document.getElementById('partNum').value;
-    const urdu = document.getElementById('urduText').value;
-    const eng = document.getElementById('engText').value;
+    const urduTitle = document.getElementById('urduText').value;
     const handle = document.getElementById('handleText').value;
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f59e0b';
-    ctx.font = '800 16px Inter, sans-serif';
-    ctx.fillText(`${series} • PART ${part}`, W / 2, isVert ? 74 : 44);
+    ctx.font = '800 15px Inter, sans-serif';
+    ctx.fillText(`${series} • PART ${part}`, W / 2, isVert ? 68 : 40);
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `700 ${isVert ? 28 : 22}px "Noto Nastaliq Urdu", serif`;
-    wrapText(ctx, urdu, W / 2, isVert ? 150 : 100, W - 56, isVert ? 46 : 36);
-
+    // Top Urdu Headline
     ctx.fillStyle = '#fde68a';
-    ctx.font = `700 ${isVert ? 18 : 16}px Inter, sans-serif`;
-    wrapText(ctx, eng, W / 2, isVert ? H - 120 : H - 68, W - 60, 24);
+    ctx.font = `700 ${isVert ? 24 : 20}px "Noto Nastaliq Urdu", serif`;
+    wrapText(ctx, urduTitle, W / 2, isVert ? 132 : 88, W - 56, isVert ? 42 : 34);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    // Synced Line-by-Line Urdu Caption
+    const start = parseFloat(document.getElementById('inSec').value) || 0;
+    const relTime = Math.max(0, (audioEl.currentTime || start) - start);
+    const liveSub = getActiveCaption(relTime) || (parsedCaptions[0]?.text || '');
+
+    if (liveSub) {
+      const subFontSize = Number(document.getElementById('capFontSize').value) || 26;
+      ctx.font = `700 ${subFontSize}px "Noto Nastaliq Urdu", serif`;
+      const lines = getWrappedLines(ctx, liveSub, W - 76);
+      const lineH = Math.round(subFontSize * 1.85);
+      const boxH = lines.length * lineH + 24;
+      const boxY = isVert ? H - 150 - boxH : H - 70 - boxH;
+
+      ctx.fillStyle = 'rgba(11, 14, 20, 0.78)';
+      roundRect(ctx, 28, boxY, W - 56, boxH, 14, true);
+
+      ctx.fillStyle = '#ffffff';
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, W / 2, boxY + 14 + lineH * (idx + 0.72));
+      });
+    }
+
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
     ctx.font = '600 13px Inter, sans-serif';
-    ctx.fillText(handle, W / 2, H - 28);
+    ctx.fillText(handle, W / 2, H - 26);
   }
 
   function togglePreview() {
@@ -755,18 +872,35 @@
     requestAnimationFrame(tick);
   }
 
-  function wrapText(ctx, text, x, y, maxW, lh) {
+  function getWrappedLines(ctx, text, maxW) {
     const words = String(text || '').split(' ');
+    const lines = [];
     let line = '';
     for (let i = 0; i < words.length; i++) {
       const test = line + words[i] + ' ';
       if (ctx.measureText(test).width > maxW && i > 0) {
-        ctx.fillText(line.trim(), x, y);
+        lines.push(line.trim());
         line = words[i] + ' ';
-        y += lh;
       } else line = test;
     }
-    ctx.fillText(line.trim(), x, y);
+    if (line.trim()) lines.push(line.trim());
+    return lines;
+  }
+
+  function wrapText(ctx, text, x, y, maxW, lh) {
+    const lines = getWrappedLines(ctx, text, maxW);
+    lines.forEach((ln, i) => ctx.fillText(ln, x, y + i * lh));
+  }
+
+  function roundRect(ctx, x, y, w, h, r, fill) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    if (fill) ctx.fill();
   }
 
   function fmt(s) {
@@ -783,4 +917,4 @@
   drawPreview();
 </script>
 </body>
-</html> 
+</html>
