@@ -6,7 +6,7 @@
   <title>Series Audio-to-Reel Studio • Sunksamajh</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Gulzar&family=Inter:wght@400;500;600;700;800&family=Lateef:wght@400;700&family=Montserrat:wght@600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&family=Oswald:wght@600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0b0e14;
@@ -18,10 +18,12 @@
       --accent: #f59e0b;
       --accent-2: #10b981;
       --ai: #8b5cf6;
+      --urdu-font: "Noto Nastaliq Urdu", serif;
+      --ui-font: "Inter", sans-serif;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: var(--ui-font);
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -29,7 +31,7 @@
       flex-direction: column;
     }
     .urdu-font {
-      font-family: 'Noto Nastaliq Urdu', serif;
+      font-family: var(--urdu-font);
       direction: rtl;
       line-height: 1.9;
     }
@@ -325,6 +327,28 @@
 
     <div class="grid-2">
       <div>
+        <label>Urdu Font</label>
+        <select id="urduFontSelect" onchange="applyFonts();drawPreview();">
+          <option value='"Noto Nastaliq Urdu", serif' selected>Noto Nastaliq Urdu</option>
+          <option value='"Gulzar", serif'>Gulzar (Urdu)</option>
+          <option value='"Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", serif'>Jameel Noori Nastaleeq</option>
+          <option value='"Amiri", serif'>Amiri (Arabic/Urdu)</option>
+          <option value='"Lateef", serif'>Lateef (Urdu)</option>
+        </select>
+      </div>
+      <div>
+        <label>Badge / Handle Font</label>
+        <select id="uiFontSelect" onchange="applyFonts();drawPreview();">
+          <option value='"Inter", sans-serif' selected>Inter</option>
+          <option value='"Poppins", sans-serif'>Poppins</option>
+          <option value='"Montserrat", sans-serif'>Montserrat</option>
+          <option value='"Oswald", sans-serif'>Oswald</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
         <label>BG Switch Every: <span id="switchVal">20s</span></label>
         <input type="range" id="bgSwitchSec" min="0" max="60" step="5" value="20" oninput="document.getElementById('switchVal').innerText=this.value+'s'" style="width:100%;" />
       </div>
@@ -356,7 +380,7 @@
         <label style="margin:0;">Line-by-Line Urdu Captions ([start - end] text)</label>
         <button class="btn-ghost" style="padding:2px 7px;font-size:10px;" onclick="clearCaptions()">Clear</button>
       </div>
-      <textarea id="captionEditor" placeholder="[0.0 - 4.5] السلام علیکم ورحمۃ اللہ&#10;[4.5 - 9.0] آج ہم ایک ایمان افروز واقعہ سنیں گے" oninput="parseCaptionEditor();drawPreview();"></textarea>
+      <textarea id="captionEditor" class="urdu-font" placeholder="[0.0 - 4.5] السلام علیکم ورحمۃ اللہ&#10;[4.5 - 9.0] آج ہم ایک ایمان افروز واقعہ سنیں گے" oninput="parseCaptionEditor();drawPreview();"></textarea>
     </div>
 
     <div>
@@ -374,17 +398,33 @@
 </div>
 
 <script>
-  const PREF_KEY = 'sunksamajh_audio2reel_v2';
-  let prefs = { apiKey: '', seriesName: 'FAZAIL-E-AMAAL', partNum: 1, handle: '@SunksamajhOfficial', queue: [] };
+  const PREF_KEY = 'sunksamajh_audio2reel_v3';
+  let prefs = {
+    apiKey: '',
+    seriesName: 'FAZAIL-E-AMAAL',
+    partNum: 1,
+    handle: '@SunksamajhOfficial',
+    urduFont: '"Noto Nastaliq Urdu", serif',
+    uiFont: '"Inter", sans-serif',
+    queue: []
+  };
   let bgVideos = [];
   let activeBgIdx = 0;
-  let parsedCaptions = []; // [{ start, end, text }] relative to clip start (0..dur)
+  let parsedCaptions = [];
 
   const audioEl = document.getElementById('sourceAudio');
   const canvas = document.getElementById('reelCanvas');
   const ctx = canvas.getContext('2d');
   let rafId = null;
   let audioCtx = null, audioSourceNode = null, audioDestNode = null;
+
+  function applyFonts() {
+    prefs.urduFont = document.getElementById('urduFontSelect').value || '"Noto Nastaliq Urdu", serif';
+    prefs.uiFont = document.getElementById('uiFontSelect').value || '"Inter", sans-serif';
+    document.documentElement.style.setProperty('--urdu-font', prefs.urduFont);
+    document.documentElement.style.setProperty('--ui-font', prefs.uiFont);
+    localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+  }
 
   function loadPrefs() {
     try {
@@ -395,6 +435,9 @@
     document.getElementById('seriesName').value = prefs.seriesName || 'FAZAIL-E-AMAAL';
     document.getElementById('partNum').value = prefs.partNum || 1;
     document.getElementById('handleText').value = prefs.handle || '@SunksamajhOfficial';
+    document.getElementById('urduFontSelect').value = prefs.urduFont || '"Noto Nastaliq Urdu", serif';
+    document.getElementById('uiFontSelect').value = prefs.uiFont || '"Inter", sans-serif';
+    applyFonts();
     renderQueue();
   }
 
@@ -434,7 +477,6 @@
     r.readAsText(file);
   }
 
-  // Audio loading
   document.getElementById('audioInput').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -453,7 +495,6 @@
   function setAudioOut() { document.getElementById('outSec').value = audioEl.currentTime.toFixed(1); drawPreview(); }
   function setAudioRate(r) { audioEl.playbackRate = r; }
 
-  // BG videos playlist
   document.getElementById('bgVideoInput').addEventListener('change', (e) => {
     const files = Array.from(e.target.files || []);
     files.forEach((file) => {
@@ -488,7 +529,6 @@
     });
   }
 
-  // Queue
   function addClipToQueue() {
     const start = parseFloat(document.getElementById('inSec').value) || 0;
     const end = parseFloat(document.getElementById('outSec').value) || (start + 60);
@@ -537,7 +577,6 @@
     });
   }
 
-  // Captions Parser & Formatter
   function parseCaptionEditor() {
     const lines = document.getElementById('captionEditor').value.split('\n');
     const out = [];
@@ -562,7 +601,6 @@
     return hit ? hit.text : '';
   }
 
-  // AI 1: Find Best Hooks
   async function scanAudioWithAI() {
     const apiKey = document.getElementById('geminiApiKey').value.trim() || prefs.apiKey;
     const file = document.getElementById('audioInput').files[0];
@@ -600,7 +638,6 @@
     }
   }
 
-  // AI 2: Auto Line-by-Line Urdu Captions for Selected Cut
   async function generateUrduCaptionsAI() {
     const apiKey = document.getElementById('geminiApiKey').value.trim() || prefs.apiKey;
     const file = document.getElementById('audioInput').files[0];
@@ -658,7 +695,6 @@ Return ONLY a valid JSON array of objects with exact keys:
     return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '[]');
   }
 
-  // Extract & downsample specific [startSec, endSec] range to 8kHz Mono WAV
   async function toMonoWav8k(file, startSec = 0, endSec = null) {
     const buf = await file.arrayBuffer();
     const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -697,7 +733,6 @@ Return ONLY a valid JSON array of objects with exact keys:
     });
   }
 
-  // Canvas & Preview
   function updateCanvasSize() {
     const mode = document.getElementById('aspectMode').value;
     canvas.width = mode === '9:16' ? 540 : 960;
@@ -746,22 +781,20 @@ Return ONLY a valid JSON array of objects with exact keys:
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f59e0b';
-    ctx.font = '800 15px Inter, sans-serif';
+    ctx.font = `800 15px ${prefs.uiFont}`;
     ctx.fillText(`${series} • PART ${part}`, W / 2, isVert ? 68 : 40);
 
-    // Top Urdu Headline
     ctx.fillStyle = '#fde68a';
-    ctx.font = `700 ${isVert ? 24 : 20}px "Noto Nastaliq Urdu", serif`;
+    ctx.font = `700 ${isVert ? 24 : 20}px ${prefs.urduFont}`;
     wrapText(ctx, urduTitle, W / 2, isVert ? 132 : 88, W - 56, isVert ? 42 : 34);
 
-    // Synced Line-by-Line Urdu Caption
     const start = parseFloat(document.getElementById('inSec').value) || 0;
     const relTime = Math.max(0, (audioEl.currentTime || start) - start);
     const liveSub = getActiveCaption(relTime) || (parsedCaptions[0]?.text || '');
 
     if (liveSub) {
       const subFontSize = Number(document.getElementById('capFontSize').value) || 26;
-      ctx.font = `700 ${subFontSize}px "Noto Nastaliq Urdu", serif`;
+      ctx.font = `700 ${subFontSize}px ${prefs.urduFont}`;
       const lines = getWrappedLines(ctx, liveSub, W - 76);
       const lineH = Math.round(subFontSize * 1.85);
       const boxH = lines.length * lineH + 24;
@@ -777,7 +810,7 @@ Return ONLY a valid JSON array of objects with exact keys:
     }
 
     ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.font = '600 13px Inter, sans-serif';
+    ctx.font = `600 13px ${prefs.uiFont}`;
     ctx.fillText(handle, W / 2, H - 26);
   }
 
