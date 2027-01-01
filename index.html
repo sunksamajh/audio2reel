@@ -100,7 +100,7 @@
       width: 100%;
     }
     textarea#captionEditor {
-      min-height: 115px;
+      min-height: 130px;
       resize: vertical;
       line-height: 1.7;
       font-size: 12px;
@@ -215,7 +215,7 @@
     <div class="brand-badge">AUDIO2REEL</div>
     <div>
       <h1>Series Audio-to-Reel Studio</h1>
-      <span>Audio Series + BG Videos + Word-Glow Urdu Captions</span>
+      <span>Audio Series + BG Videos + Chunked Word-Glow Urdu Captions</span>
     </div>
   </div>
   <div class="api-bar">
@@ -280,9 +280,9 @@
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <button class="btn-ai" id="aiBtn" onclick="scanAudioWithAI()">Find Best Clips</button>
-        <button class="btn-ai" id="capAiBtn" onclick="generateUrduCaptionsAI()">Auto Urdu Captions (Cut)</button>
+        <button class="btn-ai" id="capAiBtn" onclick="generateUrduCaptionsAI()">Auto Urdu Captions (Full Cut)</button>
       </div>
-      <span class="status-msg" id="aiStatus">Start/End set karke "Auto Urdu Captions" dabayein to line-by-line Urdu subtitles ban jayenge.</span>
+      <span class="status-msg" id="aiStatus">5+ min audio ke liye 90s chunks mein auto-transcribe hoga taake beech mein na kate.</span>
     </div>
 
     <div class="grid-2">
@@ -296,7 +296,7 @@
       <div>
         <label>End (sec)</label>
         <div style="display:flex;gap:6px;">
-          <input type="number" id="outSec" step="0.1" value="90" onchange="drawPreview()" />
+          <input type="number" id="outSec" step="0.1" value="300" onchange="drawPreview()" />
           <button class="btn-ghost" onclick="setAudioOut()">Set Out</button>
         </div>
       </div>
@@ -442,7 +442,7 @@
 </div>
 
 <script>
-  const PREF_KEY = 'sunksamajh_audio2reel_v6';
+  const PREF_KEY = 'sunksamajh_audio2reel_v7';
   let prefs = {
     apiKey: '',
     seriesName: 'FAZAIL-E-AMAAL',
@@ -460,6 +460,7 @@
   let bgVideos = [];
   let activeBgIdx = 0;
   let parsedCaptions = [];
+  let decodedAudioCache = { key: '', buffer: null };
 
   const audioEl = document.getElementById('sourceAudio');
   const canvas = document.getElementById('reelCanvas');
@@ -566,10 +567,11 @@
   document.getElementById('audioInput').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    decodedAudioCache = { key: '', buffer: null };
     audioEl.src = URL.createObjectURL(file);
     audioEl.onloadedmetadata = () => {
       document.getElementById('inSec').value = 0;
-      document.getElementById('outSec').value = Math.min(120, Math.floor(audioEl.duration));
+      document.getElementById('outSec').value = Math.floor(audioEl.duration);
       drawPreview();
     };
   });
@@ -683,7 +685,6 @@
 
   function getActiveCaptionSegment(relSec) {
     if (!parsedCaptions.length) return null;
-    // Slight lookahead tolerance so boundaries don't flicker
     return parsedCaptions.find(c => relSec >= (c.start - 0.08) && relSec <= (c.end + 0.08)) || null;
   }
 
@@ -712,8 +713,9 @@
     const status = document.getElementById('aiStatus');
     btn.disabled = true;
     try {
-      status.textContent = '1/2: Lightweight WAV bana rahe hain...';
-      const wav = await toMonoWav8k(file, 0, null);
+      status.textContent = '1/2: Audio decode kar rahe hain...';
+      const dec = await getDecodedAudio(file);
+      const wav = await renderWavFromDecoded(dec, 0, Math.min(dec.duration, 420));
       const b64 = await blobToBase64(wav);
       status.textContent = '2/2: Gemini 3.5 Flash-Lite best hooks dhoondh raha hai...';
       const len = document.getElementById('clipLength').value;
@@ -731,7 +733,7 @@
       });
       localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
       renderQueue();
-      status.textContent = `Done: ${clips.length} clips queue mein add ho gaye. Clip select karke "Auto Urdu Captions" chalayein.`;
+      status.textContent = `Done: ${clips.length} clips queue mein add ho gaye.`;
     } catch (err) {
       status.textContent = 'Error: ' + err.message;
     } finally {
@@ -739,6 +741,7 @@
     }
   }
 
+  // Chunked Auto Urdu Captions (supports 5+ min audio without cutting at ~2 min)
   async function generateUrduCaptionsAI() {
     const apiKey = document.getElementById('geminiApiKey').value.trim() || prefs.apiKey;
     const file = document.getElementById('audioInput').files[0];
@@ -754,33 +757,104 @@
     btn.disabled = true;
 
     try {
-      status.textContent = `1/2: Clip (${fmt(start)} - ${fmt(end)}) ki audio crop kar rahe hain...`;
-      const wav = await toMonoWav8k(file, start, end);
-      const b64 = await blobToBase64(wav);
+      status.textContent = 'Audio decode kar rahe hain (cache hoga)...';
+      const dec = await getDecodedAudio(file);
+      const clipStart = Math.max(0, start);
+      const clipEnd = Math.min(dec.duration, end);
+      const chunkSec = 90; // 90s chunks stay reliable & within output limits
 
-      status.textContent = '2/2: Gemini 3.5 Flash-Lite line-by-line Urdu captions likh raha hai...';
-      const clipDur = (end - start).toFixed(1);
-      const prompt = `Transcribe this Urdu speech clip (duration ${clipDur} seconds) into accurate, natural Urdu script (Nastaliq spelling) broken into short subtitle phrases of 2.5 to 4.5 seconds each (4 to 7 words per subtitle) with tight speech boundaries so word glow matches speech.
-Timestamps MUST be relative to the start of this clip (starting at 0.0 up to ${clipDur}).
+      const chunks = [];
+      for (let t = clipStart; t < clipEnd - 0.2; t += chunkSec) {
+        chunks.push({ s: t, e: Math.min(clipEnd, t + chunkSec) });
+      }
+
+      const allLines = [];
+      let failedChunks = 0;
+
+      for (let i = 0; i < chunks.length; i++) {
+        const ch = chunks[i];
+        const chDur = ch.e - ch.s;
+        const offsetFromClipStart = ch.s - clipStart;
+        status.textContent = `Chunk ${i + 1}/${chunks.length} (${fmt(ch.s)} - ${fmt(ch.e)}) transcribe ho raha hai...`;
+
+        try {
+          const wav = await renderWavFromDecoded(dec, ch.s, ch.e);
+          const b64 = await blobToBase64(wav);
+          const prompt = `Transcribe this Urdu speech segment (duration ${chDur.toFixed(1)}s) into accurate, natural Urdu script (Nastaliq spelling) broken into short subtitle phrases of 2.5 to 4.5 seconds each (4 to 7 words per phrase).
+Timestamps MUST be relative to this segment start (0.0 up to ${chDur.toFixed(1)}).
 Do NOT use backslash escapes or unicode escapes (\\u). Write plain UTF-8 Urdu characters only.
-Return ONLY a valid JSON array of objects with exact keys:
-- "start": number (seconds from 0.0)
-- "end": number (seconds)
-- "urdu": string (clean Urdu subtitle text)`;
+Return ONLY a valid JSON array of {"start":number,"end":number,"urdu":string}.`;
 
-      const subs = await callGeminiJson(apiKey, prompt, b64);
-      if (!Array.isArray(subs) || !subs.length) throw new Error('Captions generate nahi ho sake.');
+          const subs = await callGeminiJson(apiKey, prompt, b64);
+          if (Array.isArray(subs) && subs.length) {
+            subs.forEach(s => {
+              const absStart = offsetFromClipStart + Math.max(0, Number(s.start) || 0);
+              const absEnd = offsetFromClipStart + Math.min(chDur, Number(s.end) || chDur);
+              const txt = String(s.urdu || '').trim();
+              if (txt) {
+                allLines.push(`[${absStart.toFixed(1)} - ${absEnd.toFixed(1)}] ${txt}`);
+              }
+            });
+          } else {
+            failedChunks++;
+          }
+        } catch (_) {
+          failedChunks++;
+        }
+      }
 
-      const formatted = subs.map(s => `[${Number(s.start).toFixed(1)} - ${Number(s.end).toFixed(1)}] ${String(s.urdu || '').trim()}`).join('\n');
-      document.getElementById('captionEditor').value = formatted;
+      if (!allLines.length) throw new Error('Kisi bhi chunk ke captions generate nahi ho sake.');
+
+      document.getElementById('captionEditor').value = allLines.join('\n');
       parseCaptionEditor();
       drawPreview();
-      status.textContent = `Done! ${subs.length} Urdu caption lines tayyar hain. Glow Sync Offset se fine-tune kar sakte hain.`;
+      status.textContent = failedChunks
+        ? `Done with ${failedChunks} chunk retry needed: ${allLines.length} lines ready.`
+        : `Done! Full ${fmt(clipEnd - clipStart)} ke ${allLines.length} Urdu caption lines tayyar hain.`;
     } catch (err) {
       status.textContent = 'Caption Error: ' + err.message;
     } finally {
       btn.disabled = false;
     }
+  }
+
+  async function getDecodedAudio(file) {
+    const key = `${file.name}_${file.size}_${file.lastModified}`;
+    if (decodedAudioCache.key === key && decodedAudioCache.buffer) {
+      return decodedAudioCache.buffer;
+    }
+    const buf = await file.arrayBuffer();
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const dec = await ac.decodeAudioData(buf);
+    decodedAudioCache = { key, buffer: dec };
+    return dec;
+  }
+
+  async function renderWavFromDecoded(dec, startSec = 0, endSec = null) {
+    const s = Math.max(0, startSec);
+    const e = endSec !== null ? Math.min(dec.duration, endSec) : dec.duration;
+    const dur = Math.max(0.5, e - s);
+    const rate = 8000;
+    const off = new OfflineAudioContext(1, Math.ceil(dur * rate), rate);
+    const src = off.createBufferSource();
+    src.buffer = dec;
+    src.connect(off.destination);
+    src.start(0, s, dur);
+    const ren = await off.startRendering();
+    const ch = ren.getChannelData(0);
+    const out = new ArrayBuffer(44 + ch.length * 2);
+    const v = new DataView(out);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + ch.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, ch.length * 2, true);
+    let p = 44;
+    for (let i = 0; i < ch.length; i++, p += 2) {
+      const val = Math.max(-1, Math.min(1, ch[i]));
+      v.setInt16(p, val < 0 ? val * 0x8000 : val * 0x7FFF, true);
+    }
+    return new Blob([out], { type: 'audio/wav' });
   }
 
   function safeParseJsonArray(rawText) {
@@ -853,43 +927,13 @@ Return ONLY a valid JSON array of objects with exact keys:
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'audio/wav', data: base64Audio } }] }],
-        generationConfig: { response_mime_type: 'application/json', temperature: 0.1 }
+        generationConfig: { response_mime_type: 'application/json', temperature: 0.1, maxOutputTokens: 8192 }
       })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error?.message || 'Gemini API error');
     const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
     return safeParseJsonArray(rawText);
-  }
-
-  async function toMonoWav8k(file, startSec = 0, endSec = null) {
-    const buf = await file.arrayBuffer();
-    const ac = new (window.AudioContext || window.webkitAudioContext)();
-    const dec = await ac.decodeAudioData(buf);
-    const s = Math.max(0, startSec);
-    const e = endSec ? Math.min(dec.duration, endSec) : dec.duration;
-    const dur = Math.max(0.5, e - s);
-    const rate = 8000;
-    const off = new OfflineAudioContext(1, Math.ceil(dur * rate), rate);
-    const src = off.createBufferSource();
-    src.buffer = dec;
-    src.connect(off.destination);
-    src.start(0, s, dur);
-    const ren = await off.startRendering();
-    const ch = ren.getChannelData(0);
-    const out = new ArrayBuffer(44 + ch.length * 2);
-    const v = new DataView(out);
-    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
-    w(0, 'RIFF'); v.setUint32(4, 36 + ch.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, 'data'); v.setUint32(40, ch.length * 2, true);
-    let p = 44;
-    for (let i = 0; i < ch.length; i++, p += 2) {
-      const val = Math.max(-1, Math.min(1, ch[i]));
-      v.setInt16(p, val < 0 ? val * 0x8000 : val * 0x7FFF, true);
-    }
-    return new Blob([out], { type: 'audio/wav' });
   }
 
   function blobToBase64(blob) {
