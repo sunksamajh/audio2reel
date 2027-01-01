@@ -616,7 +616,7 @@
       const b64 = await blobToBase64(wav);
       status.textContent = '2/2: Gemini 3.5 Flash-Lite best hooks dhoondh raha hai...';
       const len = document.getElementById('clipLength').value;
-      const prompt = `Listen to this Urdu Islamic audio (${prefs.seriesName}) and pick 4-5 strong self-contained segments of about ${len}. Return ONLY a JSON array of {"start_sec":number,"end_sec":number,"urdu_title":string}.`;
+      const prompt = `Listen to this Urdu Islamic audio (${prefs.seriesName}) and pick 4-5 strong self-contained segments of about ${len}. Do NOT use backslash escapes or unicode escapes. Return ONLY a JSON array of {"start_sec":number,"end_sec":number,"urdu_title":string}.`;
       const clips = await callGeminiJson(apiKey, prompt, b64);
       let nextP = prefs.partNum;
       clips.forEach(c => {
@@ -661,6 +661,7 @@
       const clipDur = (end - start).toFixed(1);
       const prompt = `Transcribe this Urdu speech clip (duration ${clipDur} seconds) into accurate, natural Urdu script (Nastaliq spelling) broken into short subtitle phrases of 3 to 6 seconds each (6 to 10 words per subtitle).
 Timestamps MUST be relative to the start of this clip (starting at 0.0 up to ${clipDur}).
+Do NOT use backslash escapes or unicode escapes (\\u). Write plain UTF-8 Urdu characters only.
 Return ONLY a valid JSON array of objects with exact keys:
 - "start": number (seconds from 0.0)
 - "end": number (seconds)
@@ -681,18 +682,44 @@ Return ONLY a valid JSON array of objects with exact keys:
     }
   }
 
+  function safeParseJsonArray(rawText) {
+    let text = String(rawText || '').trim();
+    text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+
+    const sanitizeEscapes = (str) =>
+      str.replace(/\\(u(?![0-9a-fA-F]{4})|[^"\\/bfnrtu])/g, '\\\\$1');
+
+    try {
+      const parsed = JSON.parse(sanitizeEscapes(text));
+      if (Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+
+    const startIdx = text.indexOf('[');
+    const endIdx = text.lastIndexOf(']');
+    if (startIdx !== -1 && endIdx > startIdx) {
+      const slice = text.slice(startIdx, endIdx + 1);
+      try {
+        const parsed = JSON.parse(sanitizeEscapes(slice));
+        if (Array.isArray(parsed)) return parsed;
+      } catch (_) {}
+    }
+
+    throw new Error('Model ne invalid JSON bheja, dobara try karein.');
+  }
+
   async function callGeminiJson(apiKey, prompt, base64Audio) {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'audio/wav', data: base64Audio } }] }],
-        generationConfig: { response_mime_type: 'application/json', temperature: 0.25 }
+        generationConfig: { response_mime_type: 'application/json', temperature: 0.1 }
       })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error?.message || 'Gemini API error');
-    return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '[]');
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+    return safeParseJsonArray(rawText);
   }
 
   async function toMonoWav8k(file, startSec = 0, endSec = null) {
